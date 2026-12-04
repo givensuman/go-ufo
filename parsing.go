@@ -15,6 +15,7 @@ type ParsedURL struct {
 	Search           string // e.g. "?test=123"
 	Hash             string // e.g. "#token"
 	ProtocolRelative bool   // true when input had no protocol (e.g. "//foo.com")
+	Opaque           bool   // true when no "//" follows the protocol (e.g. "mailto:a@b.com")
 }
 
 // ParsedPath holds the path components split from a URL string.
@@ -51,6 +52,7 @@ var (
 	pathSplitRe      = regexp.MustCompile(`([^#?]*)(\?[^#]*)?(#.*)?`)
 	hostPortRe       = regexp.MustCompile(`([^/:]*):?(\d+)?`)
 	driveLetterRe    = regexp.MustCompile(`/([A-Za-z]:)`)
+	opaqueRe         = regexp.MustCompile(`^[\s\x00]*([\w+.-]{2,}:)(.*)`)
 	filenameRe       = regexp.MustCompile(`/([^/]+)$`)
 	filenameStrictRe = regexp.MustCompile(`/([^/]+\.[^/]+)$`)
 )
@@ -86,6 +88,7 @@ func ParseURL(input string, defaultProto string) ParsedURL {
 		return ParsedURL{
 			Protocol: proto,
 			Pathname: pathname,
+			Opaque:   !strings.HasPrefix(pathname, "//"),
 		}
 	}
 
@@ -106,6 +109,21 @@ func ParseURL(input string, defaultProto string) ParsedURL {
 	// Normalise backslashes
 	normalized := strings.ReplaceAll(input, "\\", "/")
 	m := fullURLRe.FindStringSubmatch(normalized)
+
+	if m == nil {
+		// There is no "//", so there is no host to parse: keep the rest as is
+		if om := opaqueRe.FindStringSubmatch(input); om != nil {
+			parse := ParsePath(om[2])
+
+			return ParsedURL{
+				Protocol: strings.ToLower(om[1]),
+				Pathname: parse.Pathname,
+				Search:   parse.Search,
+				Hash:     parse.Hash,
+				Opaque:   true,
+			}
+		}
+	}
 
 	var protocol, auth, hostAndPath string
 
@@ -189,7 +207,7 @@ func (url ParsedURL) String() string {
 		url.Auth = url.Auth + "@"
 	}
 
-	if url.Protocol != "" || url.ProtocolRelative {
+	if !url.Opaque && (url.Protocol != "" || url.ProtocolRelative) {
 		url.Protocol = url.Protocol + "//"
 	}
 

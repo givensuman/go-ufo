@@ -31,6 +31,9 @@ func Encode(text string) string {
 		{"%29", ")"},
 		{"%2A", "*"},
 		{"%7C", "|"},
+		// A literal "%2F" in the input is now "%252F", so every "%2F"
+		// stands for a slash.
+		{"%2F", "/"},
 	} {
 		encoded = strings.ReplaceAll(encoded, pair[0], pair[1])
 	}
@@ -93,6 +96,7 @@ func EncodePath(text string) string {
 	encoded = strings.ReplaceAll(encoded, "#", "%23")
 	encoded = strings.ReplaceAll(encoded, "?", "%3F")
 	// preserve double-encoded slashes
+	encoded = strings.ReplaceAll(encoded, "%252F", "%2F")
 	encoded = strings.ReplaceAll(encoded, "%252f", "%2F")
 	encoded = strings.ReplaceAll(encoded, "&", "%26")
 	encoded = strings.ReplaceAll(encoded, "+", "%2B")

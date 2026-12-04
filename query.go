@@ -1,6 +1,8 @@
 package ufo
 
 import (
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -9,9 +11,6 @@ type QueryObject map[string][]string
 
 // ParseQuery parses and decodes a query string into a map. The input
 // can be a query string with or without the leading "?".
-//
-// The `__proto__` and `constructor` keys are ignored to prevent
-// prototype pollution.
 //
 // Examples:
 //
@@ -44,10 +43,6 @@ func ParseQuery(parametersString string) QueryObject {
 		}
 
 		key := DecodeQueryKey(rawKey)
-		if key == "__proto__" || key == "constructor" {
-			continue
-		}
-
 		value := DecodeQueryValue(rawVal)
 		result[key] = append(result[key], value)
 	}
@@ -80,10 +75,12 @@ func EncodeQueryItem(key string, values []string) string {
 }
 
 // String encodes the QueryObject into a URL query string without a
-// leading "?". Keys with nil or empty value slices are omitted.
+// leading "?". Keys are sorted, so the output is deterministic; values
+// keep their order. Keys with nil or empty value slices are omitted.
 func (query QueryObject) String() string {
 	parts := make([]string, 0, len(query))
-	for k, vals := range query {
+	for _, k := range slices.Sorted(maps.Keys(query)) {
+		vals := query[k]
 		if len(vals) == 0 {
 			continue
 		}

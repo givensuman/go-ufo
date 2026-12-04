@@ -48,7 +48,10 @@ func TestHasTrailingSlash(t *testing.T) {
 	if ufo.HasTrailingSlash("/foo?q=1", &ufo.RespectQueryAndFragmentOption{RespectQueryAndFragment: false}) {
 		t.Error("/foo?q=1 respectQuery — no trailing slash")
 	}
-	if !ufo.HasTrailingSlash("/foo/?q=1", &ufo.RespectQueryAndFragmentOption{RespectQueryAndFragment: false}) {
+	if ufo.HasTrailingSlash("/foo/?q=1", ufo.DontRespectQueryAndFragment) {
+		t.Error("/foo/?q=1 does not end in a slash")
+	}
+	if !ufo.HasTrailingSlash("/foo/?q=1", ufo.RespectQueryAndFragment) {
 		t.Error("/foo/?q=1 respectQuery — has trailing slash")
 	}
 }
