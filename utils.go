@@ -10,7 +10,7 @@ var (
 	protocolStrictRe   = regexp.MustCompile(`^[\s\w\x00+.-]{2,}:([/\\]{1,2})`)
 	protocolRe         = regexp.MustCompile(`^[\s\w\x00+.-]{2,}:([/\\]{2})?`)
 	protocolRelativeRe = regexp.MustCompile(`^([/\\]\s*){2,}[^/\\]`)
-	protocolScriptRe   = regexp.MustCompile(`(?i)^[\s\x00]*(blob|data|javascript|vbscript):$`)
+	protocolScriptRe   = regexp.MustCompile(`(?i)^(blob|data|javascript|vbscript):`)
 	trailingSlashRe    = regexp.MustCompile(`/$|/\?|/#`)
 	joinLeadingSlashRe = regexp.MustCompile(`^\.?/`)
 	doubleSlashRe      = regexp.MustCompile(`/{2,}`)
@@ -66,9 +66,15 @@ type HasProtocolOptions struct {
 	Strict bool
 }
 
-// IsScriptProtocol checks if the input protocol is any of
-// the dangerous "blob:", "data:", "javascript:" or
-// "vbscript:" protocols.
+// IsScriptProtocol checks if the input, which may be a bare protocol
+// or a whole URL, uses one of the dangerous "blob:", "data:",
+// "javascript:" or "vbscript:" protocols. Like browsers, it ignores
+// letter case, tabs and newlines, and leading spaces and control
+// characters.
+//
+// It does not decode percent-encoding or HTML entities, and it is not a
+// complete defense against unsafe URLs. To accept untrusted URLs, allow
+// only the protocols you expect.
 //
 // Examples:
 //
@@ -78,7 +84,10 @@ type HasProtocolOptions struct {
 //	IsScriptProtocol("vbscript:alert(1)") // true
 //	IsScriptProtocol("https://examples.com") // false
 func IsScriptProtocol(protocol string) bool {
-	return protocol != "" && protocolScriptRe.MatchString(protocol)
+	cleaned := strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(protocol)
+	cleaned = strings.TrimLeftFunc(cleaned, func(r rune) bool { return r <= ' ' })
+
+	return protocolScriptRe.MatchString(cleaned)
 }
 
 // RespectQueryAndFragmentOption controls whether a slash immediately
@@ -115,10 +124,10 @@ func HasTrailingSlash(input string, respectQueryAndFragment *RespectQueryAndFrag
 	}
 
 	if respectQueryAndFragment.isTrue() {
-		return strings.HasSuffix(input, "/")
+		return trailingSlashRe.MatchString(input)
 	}
 
-	return trailingSlashRe.MatchString(input)
+	return strings.HasSuffix(input, "/")
 }
 
 // WithoutTrailingSlash removes the trailing slash from a URL.
@@ -145,7 +154,7 @@ func WithoutTrailingSlash(input string, respectQueryAndFragment *RespectQueryAnd
 		return input
 	}
 
-	if !HasTrailingSlash(input, DontRespectQueryAndFragment) {
+	if !HasTrailingSlash(input, RespectQueryAndFragment) {
 		return input
 	}
 
@@ -190,7 +199,7 @@ func WithTrailingSlash(input string, respectQueryAndFragment *RespectQueryAndFra
 		return input + "/"
 	}
 
-	if HasTrailingSlash(input, DontRespectQueryAndFragment) {
+	if HasTrailingSlash(input, RespectQueryAndFragment) {
 		return input
 	}
 
@@ -557,7 +566,7 @@ func WithProtocol(input string, protocol string) string {
 
 // NormalizeURL normalizes the URL:
 //   - Ensures the URL is properly encoded
-//   - Ensures pathname starts with a slash
+//   - Sorts query parameters by key
 //   - Preserves protocol/host if provided
 //
 // Example:

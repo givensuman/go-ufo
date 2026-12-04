@@ -1,6 +1,6 @@
 module github.com/givensuman/go-ufo
 
-go 1.26.1
+go 1.25.0
 
 require golang.org/x/net v0.53.0
 

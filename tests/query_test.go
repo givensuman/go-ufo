@@ -18,10 +18,10 @@ func TestParseQuery(t *testing.T) {
 	if len(tags) != 3 || tags[0] != "js" {
 		t.Errorf("ParseQuery repeated key = %v", q2["tags"])
 	}
-	// __proto__ is ignored
-	q3 := ufo.ParseQuery("__proto__=bad")
-	if _, exists := q3["__proto__"]; exists {
-		t.Error("ParseQuery must ignore __proto__")
+	// JavaScript's reserved keys are ordinary keys in Go
+	q3 := ufo.ParseQuery("__proto__=a&constructor=b")
+	if len(q3) != 2 {
+		t.Errorf("ParseQuery reserved keys = %v", q3)
 	}
 	// empty string
 	q4 := ufo.ParseQuery("")
